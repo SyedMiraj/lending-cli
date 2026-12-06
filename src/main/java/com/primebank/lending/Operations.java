@@ -6,10 +6,9 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.math.BigDecimal;
 import java.net.http.HttpResponse;
 import java.time.LocalDate;
-import java.util.concurrent.ThreadLocalRandom;
 
 /** The eight Retail menu operations, plus the values remembered between them. */
-final class Operations {
+final class Operations extends MerchantOperations {
 
     static final String BINDING_PATH = "/now-lending/api/merchant/v1/customer/profile/post/binding";
     static final String QUESTIONS_PATH = "/now-lending/api/merchant/v1/get/questions";
@@ -19,12 +18,6 @@ final class Operations {
     static final String DISBURSEMENT_INFO_PATH = "/now-lending/api/merchant/v1/loan/get/disbursement-info";
     static final String LOAN_DETAILS_PATH = "/now-lending/api/merchant/v1/loan/get/details";
     static final String SETTLEMENT_PATH = "/now-lending/api/merchant/v1/loan/post/settlement";
-
-    private static final String ID_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-
-    private final Config.Merchant merchant;
-    private final ApiClient api;
-    private final Prompt prompt;
 
     // Values carried from one operation to the next within a merchant session.
     private JsonNode lastBindingResponse;
@@ -37,9 +30,7 @@ final class Operations {
     private BigDecimal lastSettlementAmount;
 
     Operations(Config.Merchant merchant, ApiClient api, Prompt prompt) {
-        this.merchant = merchant;
-        this.api = api;
-        this.prompt = prompt;
+        super(merchant, api, prompt);
     }
 
     void customerBinding() {
@@ -203,40 +194,9 @@ final class Operations {
 
     // ---- helpers -------------------------------------------------------------
 
-    private void header(String title) {
-        System.out.println();
-        System.out.println("--- " + title + " (" + merchant.name + ") ---");
-        System.out.println("(Press Enter to keep the default value)");
-    }
-
-    /** Common envelope fields shared by every request, in the order the API expects. */
-    private ObjectNode baseRequest(String serviceCodeField) {
-        ObjectNode body = Config.JSON.createObjectNode();
-        body.put("requesterId", merchant.def("requesterId"));
-        body.put("requestId", requestId(firstNonNull(merchant.def("requestIdPrefix"), "mrcn"), 10));
-        body.put("clientToken", merchant.def("clientToken"));
-        body.put("serviceCode", merchant.def(serviceCodeField));
-        body.put("clientChannel", merchant.def("clientChannel"));
-        return body;
-    }
-
-    private HttpResponse<String> send(String path, ObjectNode body) {
-        HttpResponse<String> resp = api.post(path, body);
-        if (resp != null) {
-            ApiClient.printResponse(resp);
-        }
-        return resp;
-    }
-
-    private String merchantCode() {
-        return firstNonNull(merchant.def("merchantCode"), merchant.key);
-    }
-
     private String defaultAccountNumber() {
-        String[] keys = {"accountNumber", "accountNo", "account_number"};
         return firstNonNull(
-                ApiClient.firstText(lastBindingResponse, keys),
-                ApiClient.firstText(dataOf(lastBindingResponse), keys),
+                accountNumberOf(lastBindingResponse),
                 lastAccountNumber,
                 merchant.def("accountNumber"));
     }
@@ -249,63 +209,8 @@ final class Operations {
         return firstNonNull(lastLoanId, merchant.def("loanId"));
     }
 
-    private static JsonNode dataOf(JsonNode node) {
-        return node == null ? null : node.get("data");
-    }
-
-    private static JsonNode objectOrNull(String body) {
-        JsonNode json = ApiClient.parse(body);
-        return json != null && json.isObject() ? json : null;
-    }
-
-    private static void putIfPresent(ObjectNode node, String field, String value) {
-        if (value != null) {
-            node.put(field, value);
-        }
-    }
-
-    @SafeVarargs
-    private static <T> T firstNonNull(T... values) {
-        for (T value : values) {
-            if (value != null) {
-                return value;
-            }
-        }
-        return null;
-    }
-
-    /** Request ID of exactly {@code length} characters: prefix + random A-Z/0-9. */
-    static String requestId(String prefix, int length) {
-        String clean = prefix.length() > length ? prefix.substring(0, length) : prefix;
-        StringBuilder id = new StringBuilder(clean);
-        ThreadLocalRandom random = ThreadLocalRandom.current();
-        while (id.length() < length) {
-            id.append(ID_ALPHABET.charAt(random.nextInt(ID_ALPHABET.length())));
-        }
-        return id.toString();
-    }
-
     /** Drops the last 3 characters of the loan ID and appends "201". */
     static String accountFromLoanId(String loanId) {
         return (loanId.length() > 3 ? loanId.substring(0, loanId.length() - 3) : "") + "201";
-    }
-
-    /** Parses an amount like "40,000" or "5201.99"; falls back to the default on bad input. */
-    static BigDecimal parseAmount(String raw, BigDecimal fallback) {
-        try {
-            return normalize(new BigDecimal(raw.replace(",", "").trim()));
-        } catch (NumberFormatException e) {
-            System.out.println("[-] Invalid amount '" + raw + "', using default " + plain(fallback) + ".");
-            return fallback;
-        }
-    }
-
-    private static BigDecimal normalize(BigDecimal value) {
-        BigDecimal stripped = value.stripTrailingZeros();
-        return stripped.scale() < 0 ? stripped.setScale(0) : stripped;
-    }
-
-    private static String plain(BigDecimal value) {
-        return normalize(value).toPlainString();
     }
 }

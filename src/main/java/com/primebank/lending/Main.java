@@ -101,8 +101,9 @@ public final class Main {
             if (!api.login()) {
                 continue;
             }
-            Operations ops = new Operations(merchant, api, prompt);
-            boolean exit = "retail".equals(loanType) ? retailMenu(merchant, ops) : smeMenu(merchant);
+            boolean exit = "retail".equals(loanType)
+                    ? retailMenu(merchant, new Operations(merchant, api, prompt))
+                    : smeMenu(merchant, new SmeOperations(merchant, api, prompt));
             if (exit) {
                 return;
             }
@@ -171,15 +172,27 @@ public final class Main {
         }
     }
 
-    /** SME has no operations yet: only Switch Merchant / Exit. */
-    private boolean smeMenu(Config.Merchant merchant) {
+    /** Returns true to exit the program, false to switch merchant. */
+    private boolean smeMenu(Config.Merchant merchant, SmeOperations ops) {
         while (true) {
             System.out.println();
             System.out.println("--- " + merchant.name + " (SME) Menu ---");
+            System.out.println("1. Customer Binding");
+            System.out.println("2. Credit Assessment");
+            System.out.println("3. Credit Assessment Status");
+            System.out.println("4. Check Eligibility");
+            System.out.println("5. Invoice Posting");
+            System.out.println("6. Loan Details");
             System.out.println("9. Switch Merchant");
             System.out.println("0. Exit");
 
             switch (prompt.line("Select an option: ")) {
+                case "1" -> ops.customerBinding();
+                case "2" -> ops.creditAssessment();
+                case "3" -> ops.assessmentStatus();
+                case "4" -> ops.checkEligibility();
+                case "5" -> ops.pushInvoice();
+                case "6" -> ops.loanDetails();
                 case "9" -> { return false; }
                 case "0" -> { System.out.println("Exiting..."); return true; }
                 default -> System.out.println("[-] Invalid option. Try again.");

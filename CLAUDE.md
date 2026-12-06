@@ -27,7 +27,9 @@ Running the app needs `config/merchants.json` (copy `config/merchants.example.js
 
 Everything is in `com.primebank.lending`, with one class per concern:
 
-- `Main`: merchant selection, then loan type (`retail` / `sme`), then the menu loop. Each time a merchant is selected it creates a new `ApiClient` and `Operations`, so carried-over state is reset when the user switches merchants. The SME menu has no operations yet.
+- `Main`: merchant selection, then loan type (`retail` / `sme`), then the menu loop. Each time a merchant is selected it creates a new `ApiClient` and `Operations` (Retail) or `SmeOperations` (SME), so carried-over state is reset when the user switches merchants.
+- `MerchantOperations`: base class for both operation classes: the request envelope (`baseRequest`), `send`, `requestId` and small helpers.
+- `SmeOperations`: the SME operations (Customer Binding, Credit Assessment, Credit Assessment Status, Check Eligibility, Invoice Posting, Loan Details; endpoints under `/sme/...`). SME config keys are prefixed `sme` and fall back to the Retail ones where noted.
 - `Operations`: the 8 Retail operations. Each one prompts for fields (showing defaults), builds an `ObjectNode` payload, and POSTs it. It stores values from responses and inputs (`lastAccountNumber`, `lastAnswerResponseId`, `lastInvoiceNumber`, `lastLoanId`, amounts) so later steps can offer them as defaults. Endpoint paths are constants at the top of the class.
 - `ApiClient`: fetches the token (form POST to `/user/get-token`), builds the merchant headers (`orgCode`, `clientAuth` = base64 `clientId:clientSecret` when not set explicitly, `token`, optional `Authorization: Bearer`), and POSTs JSON. On a 401 it refreshes the token and retries once. On a network failure it returns `null`, and callers check for that.
 - `Config`: parses `merchants.json` into a `baseUrl`, a `showRequestPayload` flag and a list of `Merchant` objects (`auth`, `defaults`, `answerCategories`, `supportedLoanTypes`). `Merchant.auth(...)` and `Merchant.def(...)` return `null` for missing or blank values. The shared `Config.JSON` mapper keeps BigDecimals in plain notation, so amounts serialize exactly.

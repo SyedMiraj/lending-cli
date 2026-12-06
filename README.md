@@ -133,7 +133,13 @@ Retail:  1 Customer Binding     5 Submit Invoice
          3 Credit Assessment    7 Settlement Request
          4 Check Eligibility    8 Settlement
          9 Switch Merchant      0 Exit
-SME:     9 Switch Merchant      0 Exit
+SME:     1 Customer Binding
+         2 Credit Assessment
+         3 Credit Assessment Status
+         4 Check Eligibility
+         5 Invoice Posting
+         6 Loan Details
+         9 Switch Merchant      0 Exit
 ```
 
 Each prompt shows a default value. Press Enter to keep it. Values returned or entered in one step
