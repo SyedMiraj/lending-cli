@@ -139,6 +139,7 @@ SME:     1 Customer Binding
          4 Check Eligibility
          5 Invoice Posting
          6 Loan Details
+         7 Repayment
          9 Switch Merchant      0 Exit
 ```
 

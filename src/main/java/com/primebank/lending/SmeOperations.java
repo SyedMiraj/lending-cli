@@ -19,6 +19,7 @@ final class SmeOperations extends MerchantOperations {
     static final String ELIGIBILITY_PATH = "/now-lending/api/merchant/v1/sme/loan/get/eligibility";
     static final String INVOICE_PUSH_PATH = "/now-lending/api/merchant/v1/sme/invoice/post/push";
     static final String LOAN_DETAILS_PATH = "/now-lending/api/merchant/v1/sme/loan/get/details";
+    static final String REPAYMENT_PATH = "/now-lending/api/merchant/v1/sme/loan/post/repayment";
 
     // Values carried from one operation to the next within a merchant session.
     private JsonNode lastBindingResponse;
@@ -31,6 +32,8 @@ final class SmeOperations extends MerchantOperations {
     private BigDecimal lastInvoiceAmount;
     private JsonNode lastLoanDetailsResponse;
     private String lastItemDescription;
+    private String lastLoanId;
+    private BigDecimal lastRepaymentAmount;
 
     SmeOperations(Config.Merchant merchant, ApiClient api, Prompt prompt) {
         super(merchant, api, prompt);
@@ -185,6 +188,25 @@ final class SmeOperations extends MerchantOperations {
         }
     }
 
+    void repayment() {
+        header("SME Repayment");
+        BigDecimal defaultAmount = firstNonNull(lastRepaymentAmount, configAmount("smeRepaymentAmount", "500"));
+
+        String loanId = prompt.withDefault("Loan ID", defaultLoanId());
+        BigDecimal amount = parseAmount(prompt.withDefault("Amount", plain(defaultAmount)), defaultAmount);
+
+        ObjectNode body = baseRequest("smeRepaymentServiceCode");
+        body.putObject("payload")
+                .put("merchantCode", merchantCode())
+                .put("loanId", loanId)
+                .put("amount", amount);
+
+        if (send(REPAYMENT_PATH, body) != null) {
+            lastLoanId = loanId;
+            lastRepaymentAmount = amount;
+        }
+    }
+
     /** A fresh invoice number per push, e.g. INV-20261206-7K2Q, so re-runs don't send duplicates. */
     private String newInvoiceNo() {
         String prefix = firstNonNull(merchant.def("smeInvoicePrefix"), "INV-");
@@ -203,6 +225,16 @@ final class SmeOperations extends MerchantOperations {
                 ApiClient.firstText(dataOf(lastAnswersResponse), keys),
                 lastApplicationNo,
                 merchant.def("smeApplicationNo"));
+    }
+
+    private String defaultLoanId() {
+        String[] keys = {"loanId", "loanID", "loan_id"};
+        return firstNonNull(
+                lastLoanId,
+                ApiClient.firstText(lastLoanDetailsResponse, keys),
+                ApiClient.firstText(dataOf(lastLoanDetailsResponse), keys),
+                merchant.def("smeLoanId"),
+                merchant.def("loanId"));
     }
 
     private String defaultAccountNumber() {

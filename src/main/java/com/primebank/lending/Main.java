@@ -183,6 +183,7 @@ public final class Main {
             System.out.println("4. Check Eligibility");
             System.out.println("5. Invoice Posting");
             System.out.println("6. Loan Details");
+            System.out.println("7. Repayment");
             System.out.println("9. Switch Merchant");
             System.out.println("0. Exit");
 
@@ -193,6 +194,7 @@ public final class Main {
                 case "4" -> ops.checkEligibility();
                 case "5" -> ops.pushInvoice();
                 case "6" -> ops.loanDetails();
+                case "7" -> ops.repayment();
                 case "9" -> { return false; }
                 case "0" -> { System.out.println("Exiting..."); return true; }
                 default -> System.out.println("[-] Invalid option. Try again.");
